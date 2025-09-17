@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HDMOZI</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" />
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+  body { margin:0; background:black; color:white; font-family:Arial; }
+  header { background: rgba(0,0,0,0.85); padding:10px 20px; display:flex; justify-content:flex-start; align-items:center; gap: 20px; position:sticky; top:0; z-index:1000; margin-left: 60px; }
+  h1 { margin:0; color:cyan; font-size:22px; }
+  #categorySelect { padding:6px 10px; font-size:15px; background:rgba(0,0,0,0.6); color:white; border:2px solid cyan; border-radius:6px; }
+  #movies { display:grid; grid-template-columns:repeat(5, 1fr); gap:15px; padding:15px; margin-left:60px; }
+  .movie { background:rgba(0,0,0,0.6); border:2px solid deepskyblue; border-radius:10px; overflow:hidden; cursor:pointer; transition:0.3s; }
+  .movie:hover { transform:scale(1.05); box-shadow:0 0 15px cyan; }
+  .movie img { width:100%; height:240px; object-fit:cover; display:block; }
+  .movie-title { text-align:center; padding:8px; font-size:14px; color:cyan; }
+  #preloader { display:none; position: fixed; top:50%; left:50%; transform: translate(-50%, -50%); z-index:2000; background: rgba(0,0,0,0.8); padding:20px 40px; border-radius:12px; text-align:center; pointer-events:none; }
+  .txt-loading { font-size:28px; font-weight:bold; color:#00ff00; text-shadow:0 0 8px #00ff00,0 0 20px #00ff00; animation:pulse 1.5s infinite; letter-spacing:0.1em; }
+  .letters-loading { display:inline-block; animation:blink 1.2s infinite alternate; }
+  .letters-loading:nth-child(1){animation-delay:0s;} .letters-loading:nth-child(2){animation-delay:0.2s;} 
+  .letters-loading:nth-child(3){animation-delay:0.4s;} .letters-loading:nth-child(4){animation-delay:0.6s;} 
+  .letters-loading:nth-child(5){animation-delay:0.8s;} .letters-loading:nth-child(6){animation-delay:1s;} 
+  .letters-loading:nth-child(7){animation-delay:1.2s;} .letters-loading:nth-child(8){animation-delay:1.4s;}
+  @keyframes pulse {0%,100%{opacity:0.8;}50%{opacity:1;}} 
+  @keyframes blink {0%{opacity:0;}100%{opacity:1;}}
+  .sidebar { position: fixed; top:0; left:0; height:100%; width:60px; background:transparent; display:flex; flex-direction:column; align-items:center; padding-top:8px; z-index:1000; }
+  .sidebar a { color:#00ff00; font-size:24px; margin:8px 0; transition: transform 0.3s,color 0.3s,text-shadow 0.3s; text-decoration:none; }
+  .sidebar a:hover { color:#00ff00; transform:scale(1.3); text-shadow:0 0 12px #00ff00; }
+  .clock { position: fixed; top:4px; right:17px; font-size:16px; color:cyan;font-weight:bold; z-index:1100; text-shadow:0 0 8px cyan; padding:2px 6px; border-radius:4px; }
+  #playerModal { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:9999; }
+  #playerModal.show { display:flex; }
+  #playerIframe, #playerVideo { width:100%; height:95vh; background:black; display:none; }
+  #episodeButtons { margin-top:20px; display:flex; flex-wrap:wrap; justify-content:center; }
+  #episodeButtons button { margin:4px; padding:6px 10px; background:cyan; color:black; border:none; border-radius:4px; cursor:pointer; box-shadow:0 0 5px cyan; }
+  #episodeButtons button:hover { box-shadow:0 0 12px cyan; }
+  #closeBtn { position:absolute; bottom:20px; right:30px; font-size:20px; color:white; border-radius:50%; padding:5px 10px; cursor:pointer; transition:0.3s; }
+  #closeBtn:hover { background:red; box-shadow:0 0 15px #ff4040; transform:scale(1.1); }
+  #loadMoreBtn { text-align:center; margin:20px 0 40px 80px; }
+  #loadMoreBtn button { padding:10px 20px; font-size:16px; background:#00ff00; color:black; border:none; border-radius:8px; cursor:pointer; box-shadow:0 0 10px #00ff00; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/movies/')" title="Új filmek"><i class="bi bi-film"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/tvshows/')" title="Sorozatok"><i class="bi bi-collection-play"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/akcio/')" title="Akció"><i class="bi bi-lightning-fill"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/animacios/')" title="Animációs"><i class="bi bi-palette-fill"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/csaladi/')" title="Családi"><i class="bi bi-house-heart"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/drama/')" title="Dráma"><i class="bi bi-theater-masks"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/horror/')" title="Horror"><i class="bi bi-emoji-dizzy"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/kaland/')" title="Kaland"><i class="bi bi-compass"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/krimi/')" title="Krimi"><i class="bi bi-shield-lock"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/thriller/')" title="Thriller"><i class="bi bi-lightning"></i></a>
+  <a href="#" onclick="changeCategory('https://hdmozi.hu/genre/vigjatek/')" title="Vígjáték"><i class="bi bi-emoji-smile"></i></a>
+</div>
+
+<header>
+  <select id="categorySelect" onchange="changeCategory(this.value)">
+    <option value="https://hdmozi.hu/movies/">📽 FILMEK</option>
+    <option value="https://hdmozi.hu/tvshows/">📺 SOROZATOK</option>
+    <option value="https://hdmozi.hu/genre/akcio/">Akció</option>
+    <option value="https://hdmozi.hu/genre/animacios/">Animációs</option>
+    <option value="https://hdmozi.hu/genre/csaladi/">Családi</option>
+    <option value="https://hdmozi.hu/genre/drama/">Dráma</option>
+    <option value="https://hdmozi.hu/genre/horror/">Horror</option>
+    <option value="https://hdmozi.hu/genre/kaland/">Kaland</option>
+    <option value="https://hdmozi.hu/genre/krimi/">Krimi</option>
+    <option value="https://hdmozi.hu/genre/thriller/">Thriller</option>
+    <option value="https://hdmozi.hu/genre/vigjatek/">Vígjáték</option>
+  </select>
+  <h1>Cɪɴᴇᴍᴀ Sᴀɴᴅᴜ▶</h1>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+
+<div id="preloader">
+  <div class="txt-loading">
+    <span class="letters-loading">ʟ</span>
+    <span class="letters-loading">ᴏ</span>
+    <span class="letters-loading">ᴀ</span>
+    <span class="letters-loading">ᴅ</span>
+    <span class="letters-loading">ɪ</span>
+    <span class="letters-loading">ɴ</span>
+    <span class="letters-loading">ɢ</span>
+  </div>
+</div>
+
+<div id="movies"></div>
+<div id="loadMoreBtn"><button onclick="loadMoreMovies()">TőBBᕗ</button></div>
+
+<div id="playerModal">
+  <iframe id="playerIframe" allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer"></iframe>
+  <video id="playerVideo" controls autoplay style="display:none;"></video>
+  <div id="episodeButtons"></div>
+  <div id="closeBtn" onclick="closeModal()">✕</div>
+</div>
+
+<script>
+let currentCategory = "https://hdmozi.hu/movies/";
+let currentPage = 1;
+const proxy = "https://api.allorigins.win/get?url=";
+
+function changeCategory(url){
+  currentCategory = url;
+  currentPage = 1;
+  loadMovies(url, currentPage);
+}
+
+function loadMovies(url, page){
+  const container = document.getElementById("movies");
+  document.getElementById("preloader").style.display="block";
+  if(page===1) container.innerHTML="";
+
+  fetch(proxy + encodeURIComponent(url + "?page=" + page))
+    .then(res=>res.json())
+    .then(data=>{
+      const doc = new DOMParser().parseFromString(data.contents,"text/html");
+      let posters = Array.from(doc.querySelectorAll("article.item .poster, .poster"));
+      if(!posters.length) posters = Array.from(doc.querySelectorAll(".poster img")).map(img=>img.parentElement);
+
+      posters.forEach(p=>{
+        const img = p.querySelector("img");
+        if(!img) return;
+        const a = p.querySelector("a[href]") || p.querySelector("h3 a");
+        let href = a ? a.getAttribute("href") : "#";
+        try { href = new URL(href, url).href; } catch(e){}
+        const src = img.getAttribute("data-src") || img.src || "";
+        const title = (p.querySelector("h3 a") && p.querySelector("h3 a").textContent.trim()) || img.alt || "(no title)";
+        if(!src) return;
+
+        const div = document.createElement("div");
+        div.className = "movie";
+        div.onclick = ()=>loadPlayerIframe(href);
+
+        const imgEl = document.createElement("img");
+        imgEl.src = src;
+        imgEl.alt = title;
+        imgEl.onerror = ()=>{ imgEl.style.opacity = 0.35; imgEl.title="Kép betöltési hiba"; };
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "movie-title";
+        titleEl.textContent = title;
+
+        div.appendChild(imgEl);
+        div.appendChild(titleEl);
+        container.appendChild(div);
+      });
+
+      document.getElementById("preloader").style.display="none";
+    })
+    .catch(err=>{
+      console.error("fetch hiba:", err);
+      document.getElementById("preloader").style.display="none";
+    });
+}
+
+function loadMoreMovies(){
+  currentPage++;
+  loadMovies(currentCategory, currentPage);
+}
+
+function loadPlayerIframe(link){
+  const iframe = document.getElementById("playerIframe");
+  iframe.style.display="block";
+  document.getElementById("playerVideo").style.display="none";
+  document.getElementById("playerModal").classList.add("show");
+
+  // Itt egyszerűen az iframe src-jét állítjuk be
+  iframe.src = link + "#autoplay=1"; // az #autoplay=1 param segít a HDMozi playernek indulni
+}
+
+function closeModal(){
+  const iframe = document.getElementById("playerIframe");
+  const video = document.getElementById("playerVideo");
+  document.getElementById("playerModal").classList.remove("show");
+  iframe.src=""; iframe.style.display="none";
+  video.pause(); video.src=""; video.style.display="none";
+}
+
+function updateClock(){
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,"0");
+  const m = String(now.getMinutes()).padStart(2,"0");
+  const s = String(now.getSeconds()).padStart(2,"0");
+  document.getElementById("clock").textContent = `${h}:${m}:${s}`;
+}
+setInterval(updateClock,1000); updateClock();
+
+changeCategory(currentCategory);
+</script>
+</body>
+</html>
